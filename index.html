@@ -92,10 +92,22 @@
     z-index: 50; box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25);
   }
   @media print {
-    .topbar, .add-btn, .manage-col { display: none !important; }
+    .topbar, .add-btn, .manage-col, .shot-btn, .shot-del { display: none !important; }
     body { background: #fff; padding: 0; }
     .card { border: none; padding: 10px 0; }
   }
+  .shot-cell { width: 96px; text-align: center; vertical-align: top; }
+  .shot-box img { width: 81px; aspect-ratio: 9/16; object-fit: cover; border-radius: 6px; display: block; margin: 0 auto 4px; cursor: zoom-in; background: #f1f5f9; }
+  .shot-btn { display: inline-block; font-size: 11px; padding: 3px 8px; border: 1px solid #c7d2fe; border-radius: 6px; color: #4338ca; cursor: pointer; background: #eef2ff; }
+  .shot-del { display: block; margin: 3px auto 0; font-size: 11px; color: #999; background: none; border: 0; cursor: pointer; }
+  #shotView { position: fixed; inset: 0; background: rgba(0,0,0,.85); display: none; align-items: center; justify-content: center; z-index: 9999; }
+  #shotView img { max-width: 92vw; max-height: 92vh; border-radius: 8px; }
+  #imgSizer { position: sticky; top: 0; z-index: 50; display: flex; gap: 8px; align-items: center; justify-content: center; padding: 8px 12px; background: rgba(255,255,255,.95); border-bottom: 1px solid #e5e7eb; font-size: 13px; font-weight: 600; color: #334155; }
+  #imgSizer input { width: 80px; padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; text-align: right; }
+  #imgSizer .hint { font-weight: 400; color: #94a3b8; font-size: 12px; }
+  #captureRoot img { max-width: 100%; height: auto; }
+  #captureRoot img.img-picked { outline: 3px solid #4f46e5; outline-offset: 2px; }
+  @media print { #imgSizer { display: none !important; } }
 </style>
 </head>
 <body>
@@ -124,7 +136,7 @@
     if (type === 'scene') {
       const sceneNum = card.dataset.scene;
       const nextIdx = tbody.querySelectorAll('tr').length + 1;
-      tr.innerHTML = '\n        <td contenteditable="true" class="center cut-num">' + (sceneNum) + '-' + (nextIdx) + '</td>\n        <td contenteditable="true"></td>\n        <td contenteditable="true" class="center"></td>\n        <td contenteditable="true"></td>\n        <td contenteditable="true" class="center"></td>\n        <td class="center manage-col"><button type="button" class="del-btn" onclick="deleteRow(this)" title="컷 삭제">×</button></td>\n      ';
+      tr.innerHTML = '\n        <td contenteditable="true" class="center cut-num">' + (sceneNum) + '-' + (nextIdx) + '</td><td class="shot-cell"><div class="shot-box"></div><label class="shot-btn">사진<input type="file" accept="image/*" hidden></label></td>\n        <td contenteditable="true"></td>\n        <td contenteditable="true" class="center"></td>\n        <td contenteditable="true"></td>\n        <td contenteditable="true" class="center"></td>\n        <td class="center manage-col"><button type="button" class="del-btn" onclick="deleteRow(this)" title="컷 삭제">×</button></td>\n      ';
     } else if (type === 'concept') {
       tr.innerHTML = '\n        <td contenteditable="true" class="center"><b>새 구분</b></td>\n        <td contenteditable="true" class="center"></td>\n        <td contenteditable="true" class="center"></td>\n        <td contenteditable="true" class="center"></td>\n        <td class="center manage-col"><button type="button" class="del-btn" onclick="deleteRow(this)" title="행 삭제">×</button></td>\n      ';
     } else if (type === 'preprod') {
@@ -132,7 +144,7 @@
     }
 
     tbody.appendChild(tr);
-    const firstEditable = type === 'scene' ? tr.children[1] : tr.children[0];
+    const firstEditable = type === 'scene' ? tr.children[2] : tr.children[0];
     if (firstEditable) firstEditable.focus();
     showToast(type === 'scene' ? '새 컷이 추가되었습니다.' : '새 항목이 추가되었습니다.');
     scheduleSave();
@@ -197,6 +209,7 @@
       const clone = sec.querySelector('table').cloneNode(true);
       if (hideOpt) clone.querySelectorAll('.hidden-opt').forEach(el => el.remove());
       clone.querySelectorAll('.manage-col').forEach(el => el.remove());
+      clone.querySelectorAll('.shot-btn, .shot-del').forEach(el => el.remove());
       clone.style.cssText = 'width:1060px;border-collapse:collapse;font-family:' + (GW_FONT) + ';font-size:10pt;border:1px solid #000;';
       clone.querySelectorAll('th').forEach(th => {
         th.style.cssText = "border:1px solid #000;background:#e2e2e2;padding:6px;text-align:center;";
@@ -230,7 +243,7 @@
   }
   let curVersion = 0, saveTimer = null, saving = false, dirty = false;
   function setStatus(msg){ const el=document.getElementById('saveStatus'); if(el) el.textContent=msg; }
-  function rootHtml(){ return document.getElementById('captureRoot').innerHTML; }
+  var rootHtml = function(){ return document.getElementById('captureRoot').innerHTML; }
   function scheduleSave(){ dirty=true; setStatus('저장 대기…'); clearTimeout(saveTimer); saveTimer=setTimeout(doSave, 1200); }
   function doSave(force){
     if (saving) { clearTimeout(saveTimer); saveTimer=setTimeout(doSave, 800); return; }
@@ -250,6 +263,7 @@
     api({action:'load'}).then(r=>{
       if (r.html) document.getElementById('captureRoot').innerHTML = r.html;
       curVersion = r.version; ensureStatus();
+      if (r.version && ensureShotCells()) scheduleSave();
       setStatus(r.version ? ('저장됨 · '+r.savedAt) : '아직 저장 전 (수정하면 자동 저장)');
     }).catch(e=>setStatus('불러오기 실패: '+e.message));
   }
@@ -262,6 +276,96 @@
   document.addEventListener('input', e=>{ if (e.target.closest('#captureRoot')) scheduleSave(); });
   window.addEventListener('beforeunload', e=>{ if (dirty||saving){ e.preventDefault(); e.returnValue=''; } });
   ensureStatus(); loadLatest();
+
+
+  // ===== 구도 사진 칸 =====
+  const SHOT_CELL = '<td class="shot-cell"><div class="shot-box"></div><label class="shot-btn">사진<input type="file" accept="image/*" hidden></label></td>';
+  function ensureShotCells(){
+    let changed=false;
+    document.querySelectorAll('#captureRoot table').forEach(t=>{
+      const hr=t.querySelector('thead tr')||t.querySelector('tr');
+      if(!hr || hr.children[0]?.textContent.trim()!=='컷') return;
+      if(![...hr.children].some(th=>th.textContent.trim()==='구도')){
+        const th=document.createElement(hr.children[0].tagName); th.textContent='구도'; th.className=hr.children[0].className;
+        hr.children[0].after(th); changed=true;
+        const cg=t.querySelector('colgroup'); if(cg&&cg.children[0]){ const c=document.createElement('col'); c.style.width='96px'; cg.children[0].after(c); }
+      }
+      t.querySelectorAll('tbody tr').forEach(tr=>{
+        if(!tr.querySelector('.shot-cell')){ tr.children[0].insertAdjacentHTML('afterend', SHOT_CELL); changed=true; }
+      });
+    });
+    return changed;
+  }
+  function shrinkImage(file){
+    return new Promise((res,rej)=>{
+      const img=new Image(); img.onload=()=>{
+        const max=1280, k=Math.min(1, max/Math.max(img.width,img.height));
+        const c=document.createElement('canvas'); c.width=Math.round(img.width*k); c.height=Math.round(img.height*k);
+        c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+        res(c.toDataURL('image/jpeg',0.85).split(',')[1]); URL.revokeObjectURL(img.src);
+      }; img.onerror=()=>rej(new Error('이미지를 읽을 수 없습니다')); img.src=URL.createObjectURL(file);
+    });
+  }
+  document.addEventListener('change', async e=>{
+    const inp=e.target; if(!inp.matches('.shot-cell input[type=file]')||!inp.files[0]) return;
+    const cell=inp.closest('.shot-cell'), box=cell.querySelector('.shot-box');
+    setStatus('사진 올리는 중…');
+    try{
+      const data=await shrinkImage(inp.files[0]);
+      const r=await api({action:'image', data, mime:'image/jpeg', name:(cell.parentElement.children[0].textContent.trim()||'shot')+'.jpg'});
+      if(!r.ok) throw new Error(r.error||'업로드 실패');
+      box.innerHTML='<img src="'+r.url+'" alt="구도"><button type="button" class="shot-del">사진 빼기</button>';
+      scheduleSave();
+    }catch(err){ setStatus('사진 업로드 실패: '+err.message); }
+    inp.value='';
+  });
+  document.addEventListener('click', e=>{
+    if(e.target.matches('.shot-del')){ e.target.closest('.shot-box').innerHTML=''; scheduleSave(); return; }
+    if(e.target.matches('.shot-box img')){ const v=document.getElementById('shotView'); v.querySelector('img').src=e.target.src.replace(/sz=w\d+/,'sz=w2000'); v.style.display='flex'; return; }
+    if(e.target.closest('#shotView')) e.target.closest('#shotView').style.display='none';
+  });
+  document.body.insertAdjacentHTML('beforeend','<div id="shotView"><img alt=""></div>');
+
+  // ===== 사진 크기 조절 (맨 위 칸, 픽셀) =====
+  document.body.insertAdjacentHTML('afterbegin','<div id="imgSizer">사진 크기 <input id="imgW" type="number" min="20" max="2000" step="10" placeholder="가로"> px <span class="hint" id="imgHint">사진을 누르면 그 사진만 바뀌어요</span></div>');
+  let pickedImg=null;
+  const imgW=document.getElementById('imgW'), imgHint=document.getElementById('imgHint');
+  function pickImg(img){
+    if(pickedImg) pickedImg.classList.remove('img-picked');
+    pickedImg=img;
+    if(img){ img.classList.add('img-picked'); imgW.value=Math.round(img.getBoundingClientRect().width); imgHint.textContent='선택한 사진 크기 조절 중'; }
+    else { imgHint.textContent='사진을 누르면 그 사진만 바뀌어요'; }
+  }
+  document.addEventListener('click', e=>{
+    const img=e.target.closest('#captureRoot img');
+    if(img){ pickImg(img); return; }
+    if(!e.target.closest('#imgSizer')) pickImg(null);
+  }, true);
+  imgW.addEventListener('input', ()=>{
+    const w=parseInt(imgW.value,10); if(!pickedImg||!(w>=20)) return;
+    pickedImg.style.width=w+'px'; pickedImg.style.height='auto';
+    pickedImg.removeAttribute('width'); pickedImg.removeAttribute('height');
+    scheduleSave();
+  });
+  // 저장 전에 선택 표시 빼기
+  const _rootHtml=rootHtml;
+  rootHtml=function(){ return _rootHtml().replace(/ ?img-picked/g,'').replace(/ class=""/g,''); };
+
+  // ===== 붙여넣은 사진은 드라이브에 올리고 주소로 넣기 (시트가 무거워지지 않게) =====
+  document.addEventListener('paste', async e=>{
+    if(!e.target.closest || !e.target.closest('#captureRoot')) return;
+    const item=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith('image/'));
+    if(!item) return;
+    e.preventDefault();
+    const file=item.getAsFile(); setStatus('사진 올리는 중…');
+    try{
+      const data=await shrinkImage(file);
+      const r=await api({action:'image', data, mime:'image/jpeg', name:'paste.jpg'});
+      if(!r.ok) throw new Error(r.error||'업로드 실패');
+      document.execCommand('insertHTML', false, '<img src="'+r.url+'" style="width:300px;height:auto" alt="">');
+      scheduleSave();
+    }catch(err){ setStatus('사진 업로드 실패: '+err.message); }
+  });
 
   function fallbackCopy(text) {
     const ta = document.createElement('textarea');
