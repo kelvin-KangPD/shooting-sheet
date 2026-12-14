@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ko"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>다우오피스 AI 광고 촬영시트 | 인사담당자의 퇴근</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --line: #d8dee9;
+    --text: #1e293b;
+    --sub: #64748b;
+    --fast: #ef4444;
+    --turn: #f59e0b;
+    --slow: #0ea5e9;
+    --accent: #2563eb;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px;
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "맑은 고딕", "Malgun Gothic", sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  .topbar {
+    position: sticky; top: 12px; z-index: 10;
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+    background: rgba(255,255,255,0.95); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    padding: 14px 18px; border-radius: 12px; border: 1px solid var(--line);
+    box-shadow: 0 4px 14px rgba(15,23,42,0.06); margin-bottom: 20px;
+  }
+  .title-box h1 { margin: 0; font-size: 18px; }
+  .title-box span { font-size: 12px; color: var(--sub); }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+  button {
+    cursor: pointer; border: 1px solid var(--line); background: #fff;
+    padding: 8px 13px; border-radius: 8px; font-size: 13px; font-weight: 600;
+    font-family: inherit; color: var(--text); transition: 0.15s;
+    -webkit-appearance: none; appearance: none;
+  }
+  button:hover { background: #f8fafc; border-color: #94a3b8; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.primary:hover { background: #1d4ed8; }
+  button.add-btn {
+    padding: 5px 11px; font-size: 12px; background: #eff6ff;
+    color: var(--accent); border-color: #bfdbfe;
+  }
+  button.add-btn:hover { background: #dbeafe; border-color: #93c5fd; }
+  button.del-btn {
+    padding: 2px 8px; font-size: 13px; font-weight: 700;
+    background: #fff1f2; color: #e11d48; border-color: #fecdd3;
+    border-radius: 6px; line-height: 1.3;
+  }
+  button.del-btn:hover { background: #ffe4e6; border-color: #fda4af; }
+  .card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 12px; padding: 20px; margin-bottom: 18px;
+  }
+  .scene-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 12px; gap: 10px; flex-wrap: wrap;
+  }
+  .scene-head h2 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  .badge {
+    font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 700;
+  }
+  .b-fast { background: #fee2e2; color: #b91c1c; }
+  .b-turn { background: #fef3c7; color: #b45309; }
+  .b-slow { background: #e0f2fe; color: #0369a1; }
+  .table-wrap { width: 100%; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td {
+    border: 1px solid var(--line); padding: 10px 12px; vertical-align: middle;
+  }
+  th { background: #f1f5f9; font-weight: 700; text-align: center; }
+  td[contenteditable="true"]:focus {
+    outline: 2px solid var(--accent); background: #eff6ff;
+  }
+  .center { text-align: center; }
+  .strike { text-decoration: line-through; color: #cc0000; font-weight: 700; }
+  .opt-row { color: #788596; background: #fafafa; }
+  .hidden-opt { display: none; }
+  .todo-tag {
+    display: inline-block; background: #fef08a; color: #854d0e;
+    font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px;
+  }
+  .note { font-size: 12.5px; color: var(--sub); margin: 8px 0 0; }
+  .toast {
+    position: fixed; bottom: 24px; right: 24px; background: #0f172a; color: #fff;
+    padding: 12px 18px; border-radius: 10px; font-size: 13px; display: none;
+    z-index: 50; box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25);
+  }
+  @media print {
+    .topbar, .add-btn, .manage-col { display: none !important; }
+    body { background: #fff; padding: 0; }
+    .card { border: none; padding: 10px 0; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap" id="captureRoot"><p style="padding:40px;text-align:center;color:#888">불러오는 중…</p></div>
+
+<div class="toast" id="toast" style="display: none;">새 컷이 추가되었습니다.</div>
+
+<script>
+  let hideOpt = false;
+  let toastTimer = null;
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.display = 'block';
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.style.display = 'none'; }, 2400);
+  }
+
+  function addRow(btn) {
+    const card = btn.closest('.card');
+    const tbody = card.querySelector('tbody');
+    const type = card.dataset.type;
+    const tr = document.createElement('tr');
+
+    if (type === 'scene') {
+      const sceneNum = card.dataset.scene;
+      const nextIdx = tbody.querySelectorAll('tr').length + 1;
+      tr.innerHTML = '\n        <td contenteditable="true" class="center cut-num">' + (sceneNum) + '-' + (nextIdx) + '</td>\n        <td contenteditable="true"></td>\n        <td contenteditable="true" class="center"></td>\n        <td contenteditable="true"></td>\n        <td contenteditable="true" class="center"></td>\n        <td class="center manage-col"><button type="button" class="del-btn" onclick="deleteRow(this)" title="컷 삭제">×</button></td>\n      ';
+    } else if (type === 'concept') {
+      tr.innerHTML = '\n        <td contenteditable="true" class="center"><b>새 구분</b></td>\n        <td contenteditable="true" class="center"></td>\n        <td contenteditable="true" class="center"></td>\n        <td contenteditable="true" class="center"></td>\n        <td class="center manage-col"><button type="button" class="del-btn" onclick="deleteRow(this)" title="행 삭제">×</button></td>\n      ';
+    } else if (type === 'preprod') {
+      tr.innerHTML = '\n        <td contenteditable="true" class="center"><b>새 항목</b></td>\n        <td contenteditable="true"></td>\n        <td class="center manage-col"><button type="button" class="del-btn" onclick="deleteRow(this)" title="행 삭제">×</button></td>\n      ';
+    }
+
+    tbody.appendChild(tr);
+    const firstEditable = type === 'scene' ? tr.children[1] : tr.children[0];
+    if (firstEditable) firstEditable.focus();
+    showToast(type === 'scene' ? '새 컷이 추가되었습니다.' : '새 항목이 추가되었습니다.');
+    scheduleSave();
+  }
+
+  function deleteRow(btn) {
+    const tr = btn.closest('tr');
+    const tbody = tr.parentElement;
+    const card = tr.closest('.card');
+
+    if (tbody.querySelectorAll('tr').length <= 1) {
+      showToast('최소 1개 이상의 행은 유지되어야 합니다.');
+      return;
+    }
+
+    tr.remove();
+
+    if (card && card.dataset.type === 'scene') {
+      const sceneNum = card.dataset.scene;
+      tbody.querySelectorAll('tr').forEach((row, idx) => {
+        const cutCell = row.querySelector('.cut-num') || row.children[0];
+        if (cutCell) cutCell.textContent = (sceneNum) + '-' + (idx + 1);
+      });
+    }
+
+    showToast('선택한 행이 삭제되었습니다.');
+    scheduleSave();
+  }
+
+  function toggleOptional() {
+    hideOpt = !hideOpt;
+    document.querySelectorAll('.opt-row').forEach(r => r.classList.toggle('hidden-opt', hideOpt));
+    const ob=document.getElementById('optBtn'); if (ob) ob.textContent = hideOpt
+      ? '생략 가능 컷(2-2, 2-3) 보이기'
+      : '생략 가능 컷(2-2, 2-3) 숨기기';
+  }
+
+  // 맥: 브라우저 다운로드로 저장 (Safari/Chrome 모두 '다운로드' 폴더에 저장됨)
+  function saveEditedHtml() {
+    const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+    const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = '다우오피스_AI_촬영시트_수정본.html';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    // Safari는 즉시 revoke하면 저장이 실패할 수 있어 지연 해제
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    showToast('수정본이 다운로드 폴더에 저장되었습니다.');
+  }
+
+  // 그룹웨어 붙여넣기용 출력물은 윈도우 PC에서도 보므로 맑은 고딕 우선, 맥 글꼴은 대체로 지정
+  const GW_FONT = "'맑은 고딕','Malgun Gothic','Apple SD Gothic Neo',sans-serif";
+
+  function copyForGroupware() {
+    const title = document.getElementById('docTitle').innerText;
+    let out = '<p style="font-family:' + (GW_FONT) + ';font-size:14pt;font-weight:bold;margin:0 0 12px 0;">' + (title) + '</p>';
+    document.querySelectorAll('.export-section').forEach(sec => {
+      out += '<p style="font-family:' + (GW_FONT) + ';font-size:12pt;font-weight:bold;margin:18px 0 6px 0;">' + (sec.dataset.title) + '</p>';
+      const clone = sec.querySelector('table').cloneNode(true);
+      if (hideOpt) clone.querySelectorAll('.hidden-opt').forEach(el => el.remove());
+      clone.querySelectorAll('.manage-col').forEach(el => el.remove());
+      clone.style.cssText = 'width:1060px;border-collapse:collapse;font-family:' + (GW_FONT) + ';font-size:10pt;border:1px solid #000;';
+      clone.querySelectorAll('th').forEach(th => {
+        th.style.cssText = "border:1px solid #000;background:#e2e2e2;padding:6px;text-align:center;";
+      });
+      clone.querySelectorAll('td').forEach(td => {
+        td.removeAttribute('contenteditable');
+        const isOpt = td.parentElement.classList.contains('opt-row');
+        const align = td.classList.contains('center') ? 'center' : 'left';
+        td.style.cssText = 'border:1px solid #000;padding:6px;text-align:' + (align) + ';' + (isOpt ? 'color:#9c9c9c;' : '');
+      });
+      out += clone.outerHTML;
+    });
+
+    // file:// 페이지는 보안 컨텍스트가 아닐 수 있어 textarea 방식을 먼저 시도 (Safari 클릭 제스처 유지)
+    if (fallbackCopy(out)) return;
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(out)
+        .then(() => showToast('다우오피스 HTML 에디터용 코드가 복사되었습니다!'))
+        .catch(() => showToast('복사에 실패했습니다. 다시 시도해 주세요.'));
+    } else {
+      showToast('복사에 실패했습니다. 다시 시도해 주세요.');
+    }
+  }
+
+
+  // ===== 저장 (구글 시트) =====
+  const API='https://script.google.com/macros/s/AKfycbyprFZ-cApd9JTdI_dhHudVoT3m1a46pMwAZh8qz3kJMGml30vSVNNkhkU3WCzi7vyU/exec';
+  function api(body){
+    return fetch(API,{method:'POST',credentials:'omit',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)})
+      .then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); });
+  }
+  let curVersion = 0, saveTimer = null, saving = false, dirty = false;
+  function setStatus(msg){ const el=document.getElementById('saveStatus'); if(el) el.textContent=msg; }
+  function rootHtml(){ return document.getElementById('captureRoot').innerHTML; }
+  function scheduleSave(){ dirty=true; setStatus('저장 대기…'); clearTimeout(saveTimer); saveTimer=setTimeout(doSave, 1200); }
+  function doSave(force){
+    if (saving) { clearTimeout(saveTimer); saveTimer=setTimeout(doSave, 800); return; }
+    saving=true; dirty=false; setStatus('저장 중…');
+    api({action:'save',html:rootHtml(),baseVersion:curVersion,force:!!force}).then(r=>{
+      saving=false;
+      if (r.ok) { curVersion=r.version; setStatus('저장됨 · '+r.savedAt); if (dirty) scheduleSave(); }
+      else if (r.conflict) {
+        setStatus('다른 곳에서 먼저 저장됨');
+        if (confirm('다른 창에서 먼저 저장한 내용이 있습니다.\n[확인] 내 화면 내용으로 덮어쓰기\n[취소] 최신 내용 불러오기 (내 변경은 사라짐)')) doSave(true);
+        else loadLatest();
+      }
+    }).catch(e=>{ saving=false; dirty=true; setStatus('저장 실패: '+e.message); });
+  }
+  function loadLatest(){
+    setStatus('불러오는 중…');
+    api({action:'load'}).then(r=>{
+      if (r.html) document.getElementById('captureRoot').innerHTML = r.html;
+      curVersion = r.version; ensureStatus();
+      setStatus(r.version ? ('저장됨 · '+r.savedAt) : '아직 저장 전 (수정하면 자동 저장)');
+    }).catch(e=>setStatus('불러오기 실패: '+e.message));
+  }
+  function ensureStatus(){
+    if (document.getElementById('saveStatus')) return;
+    const s=document.createElement('span'); s.id='saveStatus';
+    s.style.cssText='font-size:12px;color:#2563eb;font-weight:700;align-self:center;';
+    const b=document.querySelector('.btns'); if (b) b.prepend(s);
+  }
+  document.addEventListener('input', e=>{ if (e.target.closest('#captureRoot')) scheduleSave(); });
+  window.addEventListener('beforeunload', e=>{ if (dirty||saving){ e.preventDefault(); e.returnValue=''; } });
+  ensureStatus(); loadLatest();
+
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    if (ok) showToast('다우오피스 HTML 에디터용 코드가 복사되었습니다!');
+    return ok;
+  }
+</script>
+
+
+</body></html>
