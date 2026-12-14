@@ -341,7 +341,7 @@
   function pickImg(img){
     if(pickedImg) pickedImg.classList.remove('img-picked');
     pickedImg=img;
-    if(img){ img.classList.add('img-picked'); imgW.value=Math.round(img.getBoundingClientRect().width); imgHint.textContent='선택한 사진 크기 조절 중'; }
+    if(img){ img.classList.add('img-picked'); imgW.value=parseInt(img.style.width,10)||img.naturalWidth||Math.round(img.getBoundingClientRect().width); imgHint.textContent='선택한 사진 크기 조절 중'; }
     else { imgHint.textContent='사진을 누르면 그 사진만 바뀌어요'; }
   }
   document.addEventListener('click', e=>{
