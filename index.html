@@ -98,6 +98,8 @@
   }
   .shot-cell { width: 96px; text-align: center; vertical-align: top; }
   .shot-box img { width: 81px; aspect-ratio: 9/16; object-fit: cover; border-radius: 6px; display: block; margin: 0 auto 4px; cursor: zoom-in; background: #f1f5f9; }
+  .shot-cell:empty::before { content: '여기 클릭 후 붙여넣기'; color: #cbd5e1; font-size: 11px; }
+  .shot-cell img { display: block; margin: 0 auto 4px; }
   .shot-btn { display: inline-block; font-size: 11px; padding: 3px 8px; border: 1px solid #c7d2fe; border-radius: 6px; color: #4338ca; cursor: pointer; background: #eef2ff; }
   .shot-del { display: block; margin: 3px auto 0; font-size: 11px; color: #999; background: none; border: 0; cursor: pointer; }
   #shotView { position: fixed; inset: 0; background: rgba(0,0,0,.85); display: none; align-items: center; justify-content: center; z-index: 9999; }
@@ -136,7 +138,7 @@
     if (type === 'scene') {
       const sceneNum = card.dataset.scene;
       const nextIdx = tbody.querySelectorAll('tr').length + 1;
-      tr.innerHTML = '\n        <td contenteditable="true" class="center cut-num">' + (sceneNum) + '-' + (nextIdx) + '</td><td class="shot-cell"><div class="shot-box"></div><label class="shot-btn">사진<input type="file" accept="image/*" hidden></label></td>\n        <td contenteditable="true"></td>\n        <td contenteditable="true" class="center"></td>\n        <td contenteditable="true"></td>\n        <td contenteditable="true" class="center"></td>\n        <td class="center manage-col"><button type="button" class="del-btn" onclick="deleteRow(this)" title="컷 삭제">×</button></td>\n      ';
+      tr.innerHTML = '\n        <td contenteditable="true" class="center cut-num">' + (sceneNum) + '-' + (nextIdx) + '</td><td contenteditable="true" class="shot-cell"></td>\n        <td contenteditable="true"></td>\n        <td contenteditable="true" class="center"></td>\n        <td contenteditable="true"></td>\n        <td contenteditable="true" class="center"></td>\n        <td class="center manage-col"><button type="button" class="del-btn" onclick="deleteRow(this)" title="컷 삭제">×</button></td>\n      ';
     } else if (type === 'concept') {
       tr.innerHTML = '\n        <td contenteditable="true" class="center"><b>새 구분</b></td>\n        <td contenteditable="true" class="center"></td>\n        <td contenteditable="true" class="center"></td>\n        <td contenteditable="true" class="center"></td>\n        <td class="center manage-col"><button type="button" class="del-btn" onclick="deleteRow(this)" title="행 삭제">×</button></td>\n      ';
     } else if (type === 'preprod') {
@@ -279,7 +281,7 @@
 
 
   // ===== 구도 사진 칸 =====
-  const SHOT_CELL = '<td class="shot-cell"><div class="shot-box"></div><label class="shot-btn">사진<input type="file" accept="image/*" hidden></label></td>';
+  const SHOT_CELL = '<td contenteditable="true" class="shot-cell"></td>';
   function ensureShotCells(){
     let changed=false;
     document.querySelectorAll('#captureRoot table').forEach(t=>{
@@ -290,6 +292,12 @@
         hr.children[0].after(th); changed=true;
         const cg=t.querySelector('colgroup'); if(cg&&cg.children[0]){ const c=document.createElement('col'); c.style.width='96px'; cg.children[0].after(c); }
       }
+      t.querySelectorAll('.shot-cell').forEach(td=>{
+        if(td.querySelector('.shot-btn')||td.getAttribute('contenteditable')!=='true'){
+          const imgs=[...td.querySelectorAll('img')]; td.innerHTML=''; imgs.forEach(i=>td.appendChild(i));
+          td.setAttribute('contenteditable','true'); changed=true;
+        }
+      });
       t.querySelectorAll('tbody tr').forEach(tr=>{
         if(!tr.querySelector('.shot-cell')){ tr.children[0].insertAdjacentHTML('afterend', SHOT_CELL); changed=true; }
       });
@@ -362,7 +370,7 @@
       const data=await shrinkImage(file);
       const r=await api({action:'image', data, mime:'image/jpeg', name:'paste.jpg'});
       if(!r.ok) throw new Error(r.error||'업로드 실패');
-      document.execCommand('insertHTML', false, '<img src="'+r.url+'" style="width:300px;height:auto" alt="">');
+      document.execCommand('insertHTML', false, '<img src="'+r.url+'" style="width:'+(e.target.closest('.shot-cell')?120:300)+'px;height:auto" alt="">');
       scheduleSave();
     }catch(err){ setStatus('사진 업로드 실패: '+err.message); }
   });
